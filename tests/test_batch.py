@@ -457,7 +457,7 @@ def test_snippet_and_public_record():
         "answers": {
             "relevant": {"noul": 0.9, "answer_confidence": 0.9},
             "dept": {"choice": "billing", "answer_confidence": 0.8},
-            "urgency": {"score": 1.0, "answer_confidence": 0.8},
+            "urgency": {"score": 1.0, "level": 1, "answer_confidence": 0.8},
         },
     }
 

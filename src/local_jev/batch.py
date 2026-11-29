@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from local_jev.errors import ServiceError, invalid, too_large
-from local_jev.guard import compact_answers, warning_code
+from local_jev.guard import compact_answers, most_likely_level, warning_code
 from local_jev.schema import (
     NonFiniteNumber,
     finite_float,
@@ -487,12 +487,7 @@ def summarize(
         else:
             histogram: dict[str, int] = {}
             for answer in answers:
-                probabilities = answer.get("probabilities") or {}
-                level = (
-                    max(probabilities, key=probabilities.get)
-                    if probabilities
-                    else str(round(answer["score"]))
-                )
+                level = str(most_likely_level(answer))
                 histogram[level] = histogram.get(level, 0) + 1
             scores = [answer["score"] for answer in answers]
             summary[qid] = {

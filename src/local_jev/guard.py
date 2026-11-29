@@ -114,14 +114,30 @@ def finalize(
 
 
 def compact_answers(answers: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    """Just the answer value and its confidence, for logs and batch results."""
-    return {
-        qid: {
-            answer["type"]: answer[answer["type"]],
-            "answer_confidence": answer["answer_confidence"],
-        }
-        for qid, answer in answers.items()
-    }
+    """The answer value, the most likely level of a score, and the confidence, for logs and
+    batch results."""
+    compact = {}
+    for qid, answer in answers.items():
+        item: dict[str, Any] = {answer["type"]: answer[answer["type"]]}
+        if answer["type"] == "score":
+            item["level"] = most_likely_level(answer)
+        item["answer_confidence"] = answer["answer_confidence"]
+        compact[qid] = item
+    return compact
+
+
+def most_likely_level(answer: dict[str, Any]) -> int:
+    """The level of a score answer with the highest probability, the lowest one on a tie.
+
+    Without probabilities it is the expected level rounded to the nearest level, halfway up.
+    """
+    probabilities = answer.get("probabilities") or {}
+    if probabilities:
+        return min(
+            (int(level) for level in probabilities),
+            key=lambda level: (-float(probabilities[str(level)]), level),
+        )
+    return math.floor(float(answer["score"]) + 0.5)
 
 
 def warning_code(warning: str) -> str:

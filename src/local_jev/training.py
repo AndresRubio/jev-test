@@ -1,9 +1,10 @@
 """Turn decisions.jsonl into training rows: state, questions and gold, the format Laya, Clef and
 Unsloth train on.
 
-Gold holds the model's own answers, so a row is a draft to correct before training. The log keeps
-only each answer's value and confidence, so a score's gold is its expected level rounded to the
-nearest level, halfway up, and a noul's gold is true when P(yes) is at least one half."""
+Gold holds the model's own answers, so a row is a draft to correct before training. A score's gold
+is the most likely level the log keeps; a log written before the level was logged falls back to the
+expected level rounded to the nearest level, halfway up. A noul's gold is true when P(yes) is at
+least one half."""
 
 from __future__ import annotations
 
@@ -46,6 +47,8 @@ def _gold(kind: str, answer: dict[str, Any]) -> Any:
     if kind == "noul":
         return float(answer["noul"]) >= 0.5
     if kind == "score":
+        if "level" in answer:
+            return int(answer["level"])
         # Not round(): it sends a half to the even level, so 0.5 would give 0 and 2.5 would give 2.
         return math.floor(float(answer["score"]) + 0.5)
     return answer["choice"]

@@ -108,3 +108,9 @@ def test_export_skips_and_counts_a_line_that_is_not_json(tmp_path):
     export = export_training(tmp_path)
     assert [row["state"] for row in export.rows] == ["whole"]
     assert export.malformed == 1
+
+
+def test_a_score_gold_is_the_logged_level_when_the_log_has_one():
+    urgency = {"score": 0.95, "level": 0, "answer_confidence": 0.45}
+    answers = {**entry()["answers"], "urgency": urgency}
+    assert training_row(entry(answers=answers))["gold"]["urgency"] == 0

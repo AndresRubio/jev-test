@@ -8,6 +8,7 @@ from local_jev.guard import (
     answer_confidence,
     compact_answers,
     finalize,
+    most_likely_level,
     prepare_questions,
     warning_code,
 )
@@ -187,7 +188,23 @@ def test_compact_answers():
     compact = compact_answers(run()["answers"])
     assert compact["dept"] == {"choice": "billing", "answer_confidence": 0.8}
     assert compact["refund"] == {"noul": 0.9, "answer_confidence": 0.9}
-    assert set(compact["urgency"]) == {"score", "answer_confidence"}
+    assert set(compact["urgency"]) == {"score", "level", "answer_confidence"}
+    assert compact["urgency"]["level"] == len(QUESTIONS["urgency"]["criteria"]) - 1
+
+
+def test_most_likely_level_is_the_level_with_the_highest_probability():
+    answer = {"type": "score", "score": 0.95, "probabilities": {"0": 0.45, "1": 0.15, "2": 0.4}}
+    assert most_likely_level(answer) == 0
+
+
+def test_most_likely_level_picks_the_lowest_level_on_a_tie():
+    answer = {"type": "score", "score": 1.0, "probabilities": {"0": 0.4, "1": 0.2, "2": 0.4}}
+    assert most_likely_level(answer) == 0
+
+
+@pytest.mark.parametrize(("score", "level"), [(0.5, 1), (1.4, 1), (2.5, 3)])
+def test_most_likely_level_without_probabilities_rounds_the_score_halfway_up(score, level):
+    assert most_likely_level({"type": "score", "score": score}) == level
 
 
 NAN = float("nan")
