@@ -45,10 +45,11 @@
   - `at_cutoff(records: Sequence[Record], cutoff: float) -> Cutoff`: escalated are the records with `confidence <= cutoff`; `trusted_accuracy` is the accuracy of the rest or `None` when there is no rest; `escalated_accuracy` is the accuracy of the escalated or `None` when there are none; `ceiling` is `(right among trusted + escalated) / len(records)`. Raises `ValueError("no records")`, `ValueError(f"confidence {c} is outside [0, 1]")` through `_validate`, and `ValueError(f"cutoff {cutoff} is outside [0, 1]")`.
   - `sweep(records: Sequence[Record], cutoffs: Sequence[float] = CUTOFFS) -> list[Cutoff]`: one `Cutoff` per entry of `cutoffs`, in that order.
   - `recommend(rows: Sequence[Cutoff], target: float = 0.9) -> Cutoff | None`: the first row whose `ceiling >= target`, else `None`.
+  - `best(rows: Sequence[Cutoff]) -> Cutoff`: the first row with the highest ceiling, for the line the section prints when `recommend` gives `None`.
 
 - [ ] **Step 1: Write the failing tests**
 
-Append to `tests/test_calibration.py`, with `CUTOFFS, Cutoff, at_cutoff, recommend, sweep` added to the import:
+Append to `tests/test_calibration.py`, with `CUTOFFS, Cutoff, at_cutoff, best, recommend, sweep` added to the import:
 
 ```python
 SWEEP = [Record(0.5, True), Record(0.6, False), Record(0.7, False), Record(0.9, True), Record(0.95, True)]
@@ -106,6 +107,12 @@ def test_recommend_returns_none_when_no_cutoff_reaches_the_target():
     assert recommend(sweep(SWEEP), target=1.01) is None
 
 
+def test_best_is_the_first_row_with_the_highest_ceiling():
+    rows = sweep([Record(0.5, False), Record(0.9, True)])
+    assert best(rows).cutoff == 0.5
+    assert best(rows).ceiling == 1.0
+
+
 @pytest.mark.parametrize("cutoff", [-0.1, 1.1])
 def test_a_cutoff_outside_zero_to_one_raises(cutoff):
     with pytest.raises(ValueError, match=f"cutoff {cutoff}"):
@@ -121,7 +128,7 @@ Worked values for `SWEEP` at 0.6: escalated 0.5 and 0.6 (2 of 5, share 0.4), tru
 Run: `uv run pytest tests/test_calibration.py -q`
 Expected: ImportError on `CUTOFFS`.
 
-- [ ] **Step 3: Implement `Cutoff`, `CUTOFFS`, `at_cutoff`, `sweep` and `recommend` in `src/local_jev/calibration.py`**
+- [ ] **Step 3: Implement `Cutoff`, `CUTOFFS`, `at_cutoff`, `sweep`, `recommend` and `best` in `src/local_jev/calibration.py`**
 
 Extend the module docstring's first line to mention the threshold sweep. Define the escalated and trusted lists with one comprehension each and reuse `accuracy` for the two accuracies, guarding the empty side with `None`.
 
@@ -147,7 +154,7 @@ git commit -m "feat: sweep the escalation cutoff over the calibration records"
 - Test: `tests/test_eval_render.py`
 
 **Interfaces:**
-- Consumes: `Cutoff`, `recommend`, `sweep` from Task 1.
+- Consumes: `Cutoff`, `best`, `recommend`, `sweep` from Task 1.
 - Produces:
   - `CEILING_TARGET = 0.9` with a one-line comment that it is a starting point.
   - `sweep_section(records: dict[str, list[Record]]) -> list[str]`: the lines of the section, same shape as `calibration_section`.
@@ -194,11 +201,13 @@ def test_render_writes_a_threshold_sweep_section_between_calibration_and_misses(
 
 
 def test_the_sweep_section_says_when_no_cutoff_reaches_the_target(run_eval):
-    records = {"native": [Record(0.96, False), Record(0.97, True), Record(0.98, True)]}
+    records = {
+        "native": [Record(0.5, False), Record(0.96, False), Record(0.97, True), Record(0.98, True)]
+    }
     text = "\n".join(run_eval.sweep_section(records))
     assert (
-        "No cutoff reaches a ceiling of 90%; the highest is 67% at 0.95, which escalates "
-        "0 of 3 (0%) and leaves trusted items that are right 67% of the time." in text
+        "No cutoff reaches a ceiling of 90%; the highest is 75% at 0.5, which escalates "
+        "1 of 4 (25%) and leaves trusted items that are right 67% of the time." in text
     )
     assert "re-tuned on your own labelled data" in text
 ```
