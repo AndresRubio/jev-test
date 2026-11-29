@@ -142,14 +142,14 @@ def test_sweep_gives_one_row_per_cutoff_in_order():
 
 
 def test_recommend_picks_the_first_cutoff_whose_ceiling_reaches_the_target():
-    assert recommend(sweep(SWEEP)).cutoff == 0.7
+    assert recommend(sweep(SWEEP), target=0.9).cutoff == 0.7
     assert recommend(sweep(SWEEP), target=0.8).cutoff == 0.6
 
 
 def test_a_ceiling_exactly_at_the_target_counts():
     records = [Record(0.95, True)] * 27 + [Record(0.95, False)] * 3
-    assert recommend(sweep(records)).cutoff == 0.5
-    assert recommend(sweep(records)).ceiling == 0.9
+    assert recommend(sweep(records), target=0.9).cutoff == 0.5
+    assert recommend(sweep(records), target=0.9).ceiling == 0.9
 
 
 def test_recommend_returns_none_when_no_cutoff_reaches_the_target():

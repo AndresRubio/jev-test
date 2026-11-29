@@ -60,7 +60,7 @@ Mean confidence 0.7851, accuracy 80%, ECE 0.1076, Brier 0.1345.
 
 ## Threshold sweep
 
-A cutoff is a `max_confidence` for the `uncertain` band of `decide_batch`, with `min_confidence` at 0: an item whose confidence is at or below the cutoff is escalated to the caller, and the rest are trusted. Trusted accuracy and escalated accuracy are the accuracy of each side. The ceiling is the accuracy the caller ends up with if every escalated item is answered right and the trusted ones are left as they are, the best a hybrid can do with that cutoff. There are 60 items, 30 of them in `ab_labels`, and most rows differ by a handful of items, so the sweep shows the shape; the cutoff should be re-tuned on your own labelled data.
+A cutoff is a `max_confidence` for the `uncertain` band of `decide_batch`, with `min_confidence` at 0: an item whose confidence is at or below the cutoff is escalated to the caller, and the rest are trusted. Trusted accuracy and escalated accuracy are the accuracy of each side. The ceiling is the accuracy the caller ends up with if every escalated item is answered right and the trusted ones are left as they are, the best a hybrid can do with that cutoff. The sweep covers 60 items in native and 30 items in ab_labels, and most rows differ by a handful of items, so it shows the shape; the cutoff should be re-tuned on your own labelled data.
 
 ### noul_mode = native (60 items)
 

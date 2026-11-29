@@ -119,9 +119,13 @@ CALIBRATION_DEFINITIONS = (
 
 
 def edge(value: float) -> str:
-    """A bucket edge with the decimals it needs and at least one: 0.9, 1.0, 0.75."""
+    """A bucket edge or a cutoff with the decimals it needs and at least one: 0.9, 1.0, 0.75."""
     text = f"{value:.4f}".rstrip("0")
     return text + "0" if text.endswith(".") else text
+
+
+def mode_heading(mode: str, count: int) -> str:
+    return f"### noul_mode = {mode} ({count} {'item' if count == 1 else 'items'})"
 
 
 def calibration_section(records: dict[str, list[Record]]) -> list[str]:
@@ -131,7 +135,7 @@ def calibration_section(records: dict[str, list[Record]]) -> list[str]:
     for mode, mode_records in records.items():
         count = len(mode_records)
         lines += [
-            f"### noul_mode = {mode} ({count} {'item' if count == 1 else 'items'})",
+            mode_heading(mode, count),
             "",
             "| Confidence | Items | Mean confidence | Accuracy | Gap |",
             "|---|---|---|---|---|",
@@ -156,11 +160,19 @@ SWEEP_DEFINITIONS = (
     "caller, and the rest are trusted. Trusted accuracy and escalated accuracy are the accuracy of "
     "each side. The ceiling is the accuracy the caller ends up with if every escalated item is "
     "answered right and the trusted ones are left as they are, the best a hybrid can do with that "
-    "cutoff. There are 60 items, 30 of them in `ab_labels`, and most rows differ by a handful of "
-    "items, so the sweep shows the shape; the cutoff should be re-tuned on your own labelled data."
+    "cutoff."
 )
 # The ceiling a recommended cutoff must reach. A starting point: change it and rerun for another bar.
 CEILING_TARGET = 0.9
+
+
+def sweep_caveat(records: dict[str, list[Record]]) -> str:
+    """How many items each mode has and why the sweep is rough."""
+    counts = " and ".join(f"{len(rows)} items in {mode}" for mode, rows in records.items())
+    return (
+        f"The sweep covers {counts}, and most rows differ by a handful of items, so it shows the "
+        "shape; the cutoff should be re-tuned on your own labelled data."
+    )
 
 
 def percent(value: float | None) -> str:
@@ -168,12 +180,12 @@ def percent(value: float | None) -> str:
     return "n/a" if value is None else f"{value:.0%}"
 
 
-def escalated(row: Cutoff, count: int) -> str:
+def escalated_phrase(row: Cutoff, count: int) -> str:
     """How many items a cutoff escalates: "3 of 5 (60%)"."""
     return f"{row.escalated} of {count} ({row.share_escalated:.0%})"
 
 
-def trusted(row: Cutoff) -> str:
+def trusted_phrase(row: Cutoff) -> str:
     """What a cutoff leaves: "leaves trusted items that are right 100% of the time", or "leaves no
     trusted items" when it escalates everything."""
     if row.trusted_accuracy is None:
@@ -187,27 +199,28 @@ def recommendation(rows: list[Cutoff], count: int) -> str:
     if row is None:
         top = best(rows)
         return (
-            f"No cutoff reaches a ceiling of {CEILING_TARGET:.0%}; the highest is "
-            f"{percent(top.ceiling)} at {edge(top.cutoff)}, which escalates "
-            f"{escalated(top, count)} and {trusted(top)}."
+            f"No cutoff reaches a ceiling of {CEILING_TARGET:.0%}; the closest is "
+            f"{edge(top.cutoff)}, which escalates {escalated_phrase(top, count)}, "
+            f"{trusted_phrase(top)}, and if every escalated item is answered right the batch is "
+            f"at {percent(top.ceiling)}."
         )
     return (
         f"Recommended cutoff {edge(row.cutoff)}, the lowest whose ceiling reaches the "
         f"{CEILING_TARGET:.0%} target: escalating the items with a confidence of "
-        f"{edge(row.cutoff)} or less, {escalated(row, count)}, {trusted(row)}, and if every "
-        f"escalated item is answered right the batch is at {percent(row.ceiling)}."
+        f"{edge(row.cutoff)} or less, {escalated_phrase(row, count)}, {trusted_phrase(row)}, "
+        f"and if every escalated item is answered right the batch is at {percent(row.ceiling)}."
     )
 
 
 def sweep_section(records: dict[str, list[Record]]) -> list[str]:
     """The Threshold sweep section: the definitions, then per mode a table with one row per
     cutoff and the recommendation line."""
-    lines = ["## Threshold sweep", "", SWEEP_DEFINITIONS, ""]
+    lines = ["## Threshold sweep", "", f"{SWEEP_DEFINITIONS} {sweep_caveat(records)}", ""]
     for mode, mode_records in records.items():
         count = len(mode_records)
         rows = sweep(mode_records)
         lines += [
-            f"### noul_mode = {mode} ({count} {'item' if count == 1 else 'items'})",
+            mode_heading(mode, count),
             "",
             "| Cutoff | Escalated | Trusted accuracy | Escalated accuracy | Ceiling |",
             "|---|---|---|---|---|",

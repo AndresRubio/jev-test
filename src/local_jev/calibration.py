@@ -150,7 +150,7 @@ def sweep(records: Sequence[Record], cutoffs: Sequence[float] = CUTOFFS) -> list
     return [at_cutoff(records, cutoff) for cutoff in cutoffs]
 
 
-def recommend(rows: Sequence[Cutoff], target: float = 0.9) -> Cutoff | None:
+def recommend(rows: Sequence[Cutoff], target: float) -> Cutoff | None:
     """The first row whose ceiling reaches the target, the cheapest escalation that can get a
     hybrid there, or None when no row does."""
     return next((row for row in rows if row.ceiling >= target), None)

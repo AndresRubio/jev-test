@@ -64,6 +64,7 @@ def test_render_writes_a_threshold_sweep_section_between_calibration_and_misses(
     assert text.index("## Calibration") < text.index("## Threshold sweep") < text.index("## Misses")
     section = text.split("## Threshold sweep")[1].split("## Misses")[0]
     native, ab_labels = section.split("### noul_mode = ab_labels")
+    assert "The sweep covers 5 items in native and 2 items in ab_labels, and most rows" in native
     assert "### noul_mode = native (5 items)" in native
     assert "| 0.5 | 1 (20%) | 50% | 100% | 60% |" in native
     assert "| 0.6 | 2 (40%) | 67% | 50% | 80% |" in native
@@ -88,7 +89,8 @@ def test_the_sweep_section_says_when_no_cutoff_reaches_the_target(run_eval):
     }
     text = "\n".join(run_eval.sweep_section(records))
     assert (
-        "No cutoff reaches a ceiling of 90%; the highest is 75% at 0.5, which escalates "
-        "1 of 4 (25%) and leaves trusted items that are right 67% of the time." in text
+        "No cutoff reaches a ceiling of 90%; the closest is 0.5, which escalates 1 of 4 (25%), "
+        "leaves trusted items that are right 67% of the time, and if every escalated item is "
+        "answered right the batch is at 75%." in text
     )
     assert "re-tuned on your own labelled data" in text
