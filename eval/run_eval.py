@@ -192,10 +192,10 @@ def recommendation(rows: list[Cutoff], count: int) -> str:
             f"{escalated(top, count)} and {trusted(top)}."
         )
     return (
-        f"Recommended cutoff {edge(row.cutoff)}: escalating the items with a confidence of "
+        f"Recommended cutoff {edge(row.cutoff)}, the lowest whose ceiling reaches the "
+        f"{CEILING_TARGET:.0%} target: escalating the items with a confidence of "
         f"{edge(row.cutoff)} or less, {escalated(row, count)}, {trusted(row)}, and if every "
-        f"escalated item is answered right the batch is at {percent(row.ceiling)}, the lowest "
-        f"cutoff whose ceiling reaches the {CEILING_TARGET:.0%} target."
+        f"escalated item is answered right the batch is at {percent(row.ceiling)}."
     )
 
 

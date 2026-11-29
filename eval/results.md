@@ -77,7 +77,7 @@ A cutoff is a `max_confidence` for the `uncertain` band of `decide_batch`, with 
 | 0.9 | 34 (57%) | 85% | 68% | 93% |
 | 0.95 | 45 (75%) | 87% | 71% | 97% |
 
-Recommended cutoff 0.85: escalating the items with a confidence of 0.85 or less, 28 of 60 (47%), leaves trusted items that are right 84% of the time, and if every escalated item is answered right the batch is at 92%, the lowest cutoff whose ceiling reaches the 90% target.
+Recommended cutoff 0.85, the lowest whose ceiling reaches the 90% target: escalating the items with a confidence of 0.85 or less, 28 of 60 (47%), leaves trusted items that are right 84% of the time, and if every escalated item is answered right the batch is at 92%.
 
 ### noul_mode = ab_labels (30 items)
 
@@ -94,7 +94,7 @@ Recommended cutoff 0.85: escalating the items with a confidence of 0.85 or less,
 | 0.9 | 22 (73%) | 88% | 77% | 97% |
 | 0.95 | 25 (83%) | 80% | 80% | 97% |
 
-Recommended cutoff 0.6: escalating the items with a confidence of 0.6 or less, 5 of 30 (17%), leaves trusted items that are right 88% of the time, and if every escalated item is answered right the batch is at 90%, the lowest cutoff whose ceiling reaches the 90% target.
+Recommended cutoff 0.6, the lowest whose ceiling reaches the 90% target: escalating the items with a confidence of 0.6 or less, 5 of 30 (17%), leaves trusted items that are right 88% of the time, and if every escalated item is answered right the batch is at 90%.
 
 ## Misses
 

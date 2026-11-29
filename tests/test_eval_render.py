@@ -69,17 +69,16 @@ def test_render_writes_a_threshold_sweep_section_between_calibration_and_misses(
     assert "| 0.6 | 2 (40%) | 67% | 50% | 80% |" in native
     assert "| 0.95 | 5 (100%) | n/a | 60% | 100% |" in native
     assert (
-        "Recommended cutoff 0.7: escalating the items with a confidence of 0.7 or less, "
-        "3 of 5 (60%), leaves trusted items that are right 100% of the time, and if every "
-        "escalated item is answered right the batch is at 100%, the lowest cutoff whose "
-        "ceiling reaches the 90% target." in native
+        "Recommended cutoff 0.7, the lowest whose ceiling reaches the 90% target: escalating "
+        "the items with a confidence of 0.7 or less, 3 of 5 (60%), leaves trusted items that "
+        "are right 100% of the time, and if every escalated item is answered right the batch "
+        "is at 100%." in native
     )
     assert "| 0.5 | 0 (0%) | 50% | n/a | 50% |" in ab_labels
     assert (
-        "Recommended cutoff 0.8: escalating the items with a confidence of 0.8 or less, "
-        "2 of 2 (100%), leaves no trusted items, and if every escalated item is answered "
-        "right the batch is at 100%, the lowest cutoff whose ceiling reaches the 90% target."
-        in ab_labels
+        "Recommended cutoff 0.8, the lowest whose ceiling reaches the 90% target: escalating "
+        "the items with a confidence of 0.8 or less, 2 of 2 (100%), leaves no trusted items, "
+        "and if every escalated item is answered right the batch is at 100%." in ab_labels
     )
 
 
