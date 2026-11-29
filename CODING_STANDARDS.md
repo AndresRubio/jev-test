@@ -1,6 +1,6 @@
 # Coding standards
 
-Read during review, with the diff in hand. `CLAUDE.md` holds the pointers; this file holds the judgement calls.
+Read during review, with the diff in hand. `AGENTS.md` holds the pointers; this file holds the judgement calls.
 
 ## Claims about the SDK
 
