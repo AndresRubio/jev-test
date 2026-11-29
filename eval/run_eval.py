@@ -15,12 +15,16 @@ from typing import Any
 import httpx2
 
 from local_jev.calibration import (
+    Cutoff,
     Record,
     accuracy,
+    best,
     brier,
     ece,
     mean_confidence,
+    recommend,
     reliability,
+    sweep,
 )
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -115,9 +119,13 @@ CALIBRATION_DEFINITIONS = (
 
 
 def edge(value: float) -> str:
-    """A bucket edge with the decimals it needs and at least one: 0.9, 1.0, 0.75."""
+    """A bucket edge or a cutoff with the decimals it needs and at least one: 0.9, 1.0, 0.75."""
     text = f"{value:.4f}".rstrip("0")
     return text + "0" if text.endswith(".") else text
+
+
+def mode_heading(mode: str, count: int) -> str:
+    return f"### noul_mode = {mode} ({count} {'item' if count == 1 else 'items'})"
 
 
 def calibration_section(records: dict[str, list[Record]]) -> list[str]:
@@ -127,7 +135,7 @@ def calibration_section(records: dict[str, list[Record]]) -> list[str]:
     for mode, mode_records in records.items():
         count = len(mode_records)
         lines += [
-            f"### noul_mode = {mode} ({count} {'item' if count == 1 else 'items'})",
+            mode_heading(mode, count),
             "",
             "| Confidence | Items | Mean confidence | Accuracy | Gap |",
             "|---|---|---|---|---|",
@@ -143,6 +151,87 @@ def calibration_section(records: dict[str, list[Record]]) -> list[str]:
             f"ECE {ece(mode_records):.4f}, Brier {brier(mode_records):.4f}."
         )
         lines += ["", summary, ""]
+    return lines
+
+
+SWEEP_DEFINITIONS = (
+    "A cutoff is a `max_confidence` for the `uncertain` band of `decide_batch`, with "
+    "`min_confidence` at 0: an item whose confidence is at or below the cutoff is escalated to the "
+    "caller, and the rest are trusted. Trusted accuracy and escalated accuracy are the accuracy of "
+    "each side. The ceiling is the accuracy the caller ends up with if every escalated item is "
+    "answered right and the trusted ones are left as they are, the best a hybrid can do with that "
+    "cutoff."
+)
+# The ceiling a recommended cutoff must reach. A starting point: change it and rerun for another bar.
+CEILING_TARGET = 0.9
+
+
+def sweep_caveat(records: dict[str, list[Record]]) -> str:
+    """How many items each mode has and why the sweep is rough."""
+    counts = " and ".join(f"{len(rows)} items in {mode}" for mode, rows in records.items())
+    return (
+        f"The sweep covers {counts}, and most rows differ by a handful of items, so it shows the "
+        "shape; the cutoff should be re-tuned on your own labelled data."
+    )
+
+
+def percent(value: float | None) -> str:
+    """An accuracy as a whole percentage, or n/a when its side of the cutoff is empty."""
+    return "n/a" if value is None else f"{value:.0%}"
+
+
+def escalated_phrase(row: Cutoff, count: int) -> str:
+    """How many items a cutoff escalates: "3 of 5 (60%)"."""
+    return f"{row.escalated} of {count} ({row.share_escalated:.0%})"
+
+
+def trusted_phrase(row: Cutoff) -> str:
+    """What a cutoff leaves: "leaves trusted items that are right 100% of the time", or "leaves no
+    trusted items" when it escalates everything."""
+    if row.trusted_accuracy is None:
+        return "leaves no trusted items"
+    return f"leaves trusted items that are right {percent(row.trusted_accuracy)} of the time"
+
+
+def recommendation(rows: list[Cutoff], count: int) -> str:
+    """The line that names a cutoff, or says that none reaches the target."""
+    row = recommend(rows, CEILING_TARGET)
+    if row is None:
+        top = best(rows)
+        return (
+            f"No cutoff reaches a ceiling of {CEILING_TARGET:.0%}; the closest is "
+            f"{edge(top.cutoff)}, which escalates {escalated_phrase(top, count)}, "
+            f"{trusted_phrase(top)}, and if every escalated item is answered right the batch is "
+            f"at {percent(top.ceiling)}."
+        )
+    return (
+        f"Recommended cutoff {edge(row.cutoff)}, the lowest whose ceiling reaches the "
+        f"{CEILING_TARGET:.0%} target: escalating the items with a confidence of "
+        f"{edge(row.cutoff)} or less, {escalated_phrase(row, count)}, {trusted_phrase(row)}, "
+        f"and if every escalated item is answered right the batch is at {percent(row.ceiling)}."
+    )
+
+
+def sweep_section(records: dict[str, list[Record]]) -> list[str]:
+    """The Threshold sweep section: the definitions, then per mode a table with one row per
+    cutoff and the recommendation line."""
+    lines = ["## Threshold sweep", "", f"{SWEEP_DEFINITIONS} {sweep_caveat(records)}", ""]
+    for mode, mode_records in records.items():
+        count = len(mode_records)
+        rows = sweep(mode_records)
+        lines += [
+            mode_heading(mode, count),
+            "",
+            "| Cutoff | Escalated | Trusted accuracy | Escalated accuracy | Ceiling |",
+            "|---|---|---|---|---|",
+        ]
+        for row in rows:
+            lines.append(
+                f"| {edge(row.cutoff)} | {row.escalated} ({row.share_escalated:.0%}) "
+                f"| {percent(row.trusted_accuracy)} | {percent(row.escalated_accuracy)} "
+                f"| {percent(row.ceiling)} |"
+            )
+        lines += ["", recommendation(rows, count), ""]
     return lines
 
 
@@ -170,6 +259,7 @@ def render(
         f"native {native[0]}/{native[1]}, ab_labels {ab[0]}/{ab[1]}. A tie goes to `native`."
     )
     lines += calibration_section(records)
+    lines += sweep_section(records)
     lines += [
         "## Misses",
         "",

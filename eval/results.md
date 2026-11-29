@@ -1,4 +1,4 @@
-# Evaluation (2026-11-24)
+# Evaluation (2026-11-29)
 
 60 hand-labelled items (`eval/items.jsonl`), 12 of them in Spanish, one question per request.
 
@@ -57,6 +57,44 @@ Mean confidence 0.7974, accuracy 75%, ECE 0.1528, Brier 0.1895.
 | 0.9 to 1.0 | 8 | 0.9636 | 88% | -0.0886 |
 
 Mean confidence 0.7851, accuracy 80%, ECE 0.1076, Brier 0.1345.
+
+## Threshold sweep
+
+A cutoff is a `max_confidence` for the `uncertain` band of `decide_batch`, with `min_confidence` at 0: an item whose confidence is at or below the cutoff is escalated to the caller, and the rest are trusted. Trusted accuracy and escalated accuracy are the accuracy of each side. The ceiling is the accuracy the caller ends up with if every escalated item is answered right and the trusted ones are left as they are, the best a hybrid can do with that cutoff. The sweep covers 60 items in native and 30 items in ab_labels, and most rows differ by a handful of items, so it shows the shape; the cutoff should be re-tuned on your own labelled data.
+
+### noul_mode = native (60 items)
+
+| Cutoff | Escalated | Trusted accuracy | Escalated accuracy | Ceiling |
+|---|---|---|---|---|
+| 0.5 | 5 (8%) | 75% | 80% | 77% |
+| 0.55 | 9 (15%) | 76% | 67% | 80% |
+| 0.6 | 13 (22%) | 79% | 62% | 83% |
+| 0.65 | 18 (30%) | 81% | 61% | 87% |
+| 0.7 | 20 (33%) | 82% | 60% | 88% |
+| 0.75 | 21 (35%) | 82% | 62% | 88% |
+| 0.8 | 24 (40%) | 81% | 67% | 88% |
+| 0.85 | 28 (47%) | 84% | 64% | 92% |
+| 0.9 | 34 (57%) | 85% | 68% | 93% |
+| 0.95 | 45 (75%) | 87% | 71% | 97% |
+
+Recommended cutoff 0.85, the lowest whose ceiling reaches the 90% target: escalating the items with a confidence of 0.85 or less, 28 of 60 (47%), leaves trusted items that are right 84% of the time, and if every escalated item is answered right the batch is at 92%.
+
+### noul_mode = ab_labels (30 items)
+
+| Cutoff | Escalated | Trusted accuracy | Escalated accuracy | Ceiling |
+|---|---|---|---|---|
+| 0.5 | 0 (0%) | 80% | n/a | 80% |
+| 0.55 | 3 (10%) | 85% | 33% | 87% |
+| 0.6 | 5 (17%) | 88% | 40% | 90% |
+| 0.65 | 6 (20%) | 92% | 33% | 93% |
+| 0.7 | 10 (33%) | 90% | 60% | 93% |
+| 0.75 | 13 (43%) | 88% | 69% | 93% |
+| 0.8 | 13 (43%) | 88% | 69% | 93% |
+| 0.85 | 17 (57%) | 92% | 71% | 97% |
+| 0.9 | 22 (73%) | 88% | 77% | 97% |
+| 0.95 | 25 (83%) | 80% | 80% | 97% |
+
+Recommended cutoff 0.6, the lowest whose ceiling reaches the 90% target: escalating the items with a confidence of 0.6 or less, 5 of 30 (17%), leaves trusted items that are right 88% of the time, and if every escalated item is answered right the batch is at 90%.
 
 ## Misses
 

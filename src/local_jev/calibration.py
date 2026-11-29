@@ -1,5 +1,5 @@
-"""Calibration measures for the evaluation: mean confidence, accuracy, a reliability table, ECE
-and the Brier score.
+"""Calibration measures for the evaluation: mean confidence, accuracy, a reliability table, ECE,
+the Brier score and a threshold sweep for the `uncertain` band of decide_batch.
 
 Each record pairs the confidence of one answer with whether that answer was right. The
 confidence is the probability of the answer the model gave: max(P(yes), 1 - P(yes)) for a
@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 EDGE_TOLERANCE = 1e-9
+CUTOFFS = (0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95)
 
 
 @dataclass(frozen=True)
@@ -107,3 +108,54 @@ def brier(records: Sequence[Record]) -> float:
     """The mean squared error of the confidence against the outcome, 1 if right and 0 if wrong."""
     _validate(records)
     return sum((r.confidence - (1.0 if r.correct else 0.0)) ** 2 for r in records) / len(records)
+
+
+@dataclass(frozen=True)
+class Cutoff:
+    """What one cutoff of the `uncertain` band would do, with exact, unrounded values.
+
+    The escalated items are those with a confidence at or below the cutoff, the inclusive
+    `max_confidence` of decide_batch; the rest are trusted. An accuracy is None when its side is
+    empty. The ceiling is the accuracy if every escalated item is answered right and the trusted
+    ones are left as they are.
+    """
+
+    cutoff: float
+    escalated: int
+    share_escalated: float
+    trusted_accuracy: float | None
+    escalated_accuracy: float | None
+    ceiling: float
+
+
+def at_cutoff(records: Sequence[Record], cutoff: float) -> Cutoff:
+    """The escalated share, the accuracy of each side and the ceiling at one cutoff."""
+    _validate(records)
+    if not 0 <= cutoff <= 1:
+        raise ValueError(f"cutoff {cutoff} is outside [0, 1]")
+    escalated = [r for r in records if r.confidence <= cutoff]
+    trusted = [r for r in records if r.confidence > cutoff]
+    return Cutoff(
+        cutoff=cutoff,
+        escalated=len(escalated),
+        share_escalated=len(escalated) / len(records),
+        trusted_accuracy=accuracy(trusted) if trusted else None,
+        escalated_accuracy=accuracy(escalated) if escalated else None,
+        ceiling=(sum(r.correct for r in trusted) + len(escalated)) / len(records),
+    )
+
+
+def sweep(records: Sequence[Record], cutoffs: Sequence[float] = CUTOFFS) -> list[Cutoff]:
+    """One row per cutoff, in the order given."""
+    return [at_cutoff(records, cutoff) for cutoff in cutoffs]
+
+
+def recommend(rows: Sequence[Cutoff], target: float) -> Cutoff | None:
+    """The first row whose ceiling reaches the target, the cheapest escalation that can get a
+    hybrid there, or None when no row does."""
+    return next((row for row in rows if row.ceiling >= target), None)
+
+
+def best(rows: Sequence[Cutoff]) -> Cutoff:
+    """The first row with the highest ceiling, for when no row reaches the target."""
+    return max(rows, key=lambda row: row.ceiling)
