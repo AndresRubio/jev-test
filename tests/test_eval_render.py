@@ -17,7 +17,8 @@ def run_eval():
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
-    return module
+    yield module
+    del sys.modules[spec.name]
 
 
 def test_render_writes_a_calibration_section_per_mode(run_eval):

@@ -39,6 +39,14 @@ Every item contributes one record: the confidence in the answer the model gave (
 - `tests/test_calibration.py`: hand-worked cases, including an empty input and a confidence of exactly 1.0.
 - `README.md` "What to expect" and `docs/report.md` "Known limits": one sentence each with the ECE and the mean confidence against the accuracy, filled in from a real run.
 
+## Added during review
+
+The final review asked for three things the design above does not name, and they landed with the change:
+
+- `mean_confidence(records)` and `accuracy(records)` in the module, and a summary line per mode in the section (mean confidence, accuracy, ECE and Brier), so the README and the report cite numbers the evaluation prints rather than ones worked out by hand.
+- `reliability` and `ece` reject a width outside (0, 1] or one that does not divide 1 into whole buckets, and every function rejects a confidence outside [0, 1] and an empty input, with a `ValueError`.
+- The bucket labels in the section follow the width instead of assuming 0.1.
+
 ## Left to the builder
 
 - The exact wording of the section and the column order.

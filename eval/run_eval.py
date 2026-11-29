@@ -14,10 +14,7 @@ from typing import Any
 
 import httpx2
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from _server import temporary_server, wait_until_ready  # noqa: E402
-
-from local_jev.calibration import (  # noqa: E402
+from local_jev.calibration import (
     Record,
     accuracy,
     brier,
@@ -25,6 +22,9 @@ from local_jev.calibration import (  # noqa: E402
     mean_confidence,
     reliability,
 )
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from _server import temporary_server, wait_until_ready  # noqa: E402
 
 ITEMS = Path(__file__).with_name("items.jsonl")
 RESULTS = Path(__file__).with_name("results.md")
