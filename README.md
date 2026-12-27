@@ -181,13 +181,14 @@ uv tool uninstall local-jev
 
 ```bash
 uv sync
+scripts/check.sh                 # ruff check, ruff format --check and the unit tests
 uv run pytest                    # unit tests: no network, no weights
 uv run pytest -m integration     # real weights (about 1.5 GB), downloaded on first run
 uv run python eval/run_eval.py   # accuracy and calibration; writes eval/results.md
 uv run python scripts/bench.py   # speed and memory; writes docs/benchmarks.md
 ```
 
-[GitHub Actions](.github/workflows/ci.yml) runs `ruff check`, `ruff format --check` and the unit tests on every push to `main` and every pull request. It uses a macOS runner because mlx ships wheels for Apple Silicon only.
+[GitHub Actions](.github/workflows/ci.yml) runs `scripts/check.sh` on every push to `main` and every pull request. It uses a macOS runner because mlx ships wheels for Apple Silicon only.
 
 The evaluation and the benchmark each start a throwaway server on a free port. It ignores your config file, and its logs and results go to a temporary folder.
 
