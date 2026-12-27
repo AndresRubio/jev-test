@@ -5,8 +5,9 @@ from __future__ import annotations
 import os
 import re
 import tomllib
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -177,34 +178,62 @@ def _from_env(kind: Any, value: str, where: str) -> Any:
 
 
 def _coerce(kind: Any, value: Any, where: str) -> Any:
-    if kind is bool:
-        if isinstance(value, bool):
-            return value
-        if isinstance(value, str) and value.lower() in ("1", "true", "yes", "on"):
-            return True
-        if isinstance(value, str) and value.lower() in ("0", "false", "no", "off"):
-            return False
-        raise ConfigError(f"{where} must be true or false")
-    if kind in (int, float):
-        if isinstance(value, bool):
-            raise ConfigError(f"{where} must be a number")
-        try:
-            return kind(value)
-        except (TypeError, ValueError) as exc:
-            raise ConfigError(f"{where} must be a number") from exc
-    if kind is str:
-        if not isinstance(value, str):
-            raise ConfigError(f"{where} must be a string")
+    converter = _CONVERTERS.get(kind)
+    if converter is None:
+        raise AssertionError(f"unhandled setting type for {where}")
+    return converter(value, where)
+
+
+def _to_bool(value: Any, where: str) -> bool:
+    if isinstance(value, bool):
         return value
-    if kind is Path:
-        if not isinstance(value, str) or not value:
-            raise ConfigError(f"{where} must be a path")
-        return _expanded(value, where)
-    if kind in ("names", "paths"):
-        if not isinstance(value, list) or not all(isinstance(v, str) and v for v in value):
-            raise ConfigError(f"{where} must be a list of strings")
-        return tuple(_expanded(v, where) for v in value) if kind == "paths" else tuple(value)
-    raise AssertionError(f"unhandled setting type for {where}")
+    if isinstance(value, str) and value.lower() in ("1", "true", "yes", "on"):
+        return True
+    if isinstance(value, str) and value.lower() in ("0", "false", "no", "off"):
+        return False
+    raise ConfigError(f"{where} must be true or false")
+
+
+def _to_number(kind: type[int] | type[float], value: Any, where: str) -> int | float:
+    if isinstance(value, bool):
+        raise ConfigError(f"{where} must be a number")
+    try:
+        return kind(value)
+    except (TypeError, ValueError) as exc:
+        raise ConfigError(f"{where} must be a number") from exc
+
+
+def _to_str(value: Any, where: str) -> str:
+    if not isinstance(value, str):
+        raise ConfigError(f"{where} must be a string")
+    return value
+
+
+def _to_path(value: Any, where: str) -> Path:
+    if not isinstance(value, str) or not value:
+        raise ConfigError(f"{where} must be a path")
+    return _expanded(value, where)
+
+
+def _to_names(value: Any, where: str) -> tuple[str, ...]:
+    if not isinstance(value, list) or not all(isinstance(v, str) and v for v in value):
+        raise ConfigError(f"{where} must be a list of strings")
+    return tuple(value)
+
+
+def _to_paths(value: Any, where: str) -> tuple[Path, ...]:
+    return tuple(_expanded(v, where) for v in _to_names(value, where))
+
+
+_CONVERTERS: dict[Any, Callable[[Any, str], Any]] = {
+    bool: _to_bool,
+    int: partial(_to_number, int),
+    float: partial(_to_number, float),
+    str: _to_str,
+    Path: _to_path,
+    "names": _to_names,
+    "paths": _to_paths,
+}
 
 
 def _expanded(value: str, where: str) -> Path:
@@ -220,6 +249,20 @@ def _expanded(value: str, where: str) -> Path:
 
 
 def _validate(s: Settings) -> None:
+    _validate_server(s)
+    _validate_laya(s.laya)
+    if s.backend == "remote" and not s.remote.url:
+        raise ConfigError("backend 'remote' needs remote.url (or LOCAL_JEV_REMOTE_URL)")
+    if s.remote.url:
+        _check_remote_url(s.remote.url)
+    if s.token is not None and not fits_in_a_header(s.token):
+        # Every request would get a 401. The message never repeats the token.
+        raise ConfigError(
+            "LOCAL_JEV_TOKEN must be printable ASCII with no whitespace at either end"
+        )
+
+
+def _validate_server(s: Settings) -> None:
     if not 1024 <= s.port <= 65535:
         raise ConfigError("port must be between 1024 and 65535")
     if s.backend not in ("laya-mlx", "remote"):
@@ -232,22 +275,16 @@ def _validate(s: Settings) -> None:
         raise ConfigError("timeouts must be positive")
     if s.queue_limit < 1 or s.batch.group_size < 1 or s.batch.max_items < 1:
         raise ConfigError("queue_limit, batch.group_size and batch.max_items must be at least 1")
-    if s.laya.dtype not in ("float16", "float32"):
+
+
+def _validate_laya(laya: LayaSettings) -> None:
+    if laya.dtype not in ("float16", "float32"):
         raise ConfigError("laya.dtype must be 'float16' or 'float32'")
-    if not re.fullmatch(r"[0-9a-f]{40}", s.laya.revision):
+    if not re.fullmatch(r"[0-9a-f]{40}", laya.revision):
         raise ConfigError("laya.revision must be a full 40-character commit hash")
-    unknown = sorted(set(s.laya.prefetch) - set(CHECKPOINT_NAMES))
+    unknown = sorted(set(laya.prefetch) - set(CHECKPOINT_NAMES))
     if unknown:
         raise ConfigError(f"laya.prefetch has unknown checkpoints: {unknown}")
-    if s.backend == "remote" and not s.remote.url:
-        raise ConfigError("backend 'remote' needs remote.url (or LOCAL_JEV_REMOTE_URL)")
-    if s.remote.url:
-        _check_remote_url(s.remote.url)
-    if s.token is not None and not fits_in_a_header(s.token):
-        # Every request would get a 401. The message never repeats the token.
-        raise ConfigError(
-            "LOCAL_JEV_TOKEN must be printable ASCII with no whitespace at either end"
-        )
 
 
 def _check_remote_url(url: str) -> None:

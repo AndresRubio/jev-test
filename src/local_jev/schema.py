@@ -111,42 +111,50 @@ def _parse_question(qid: str, question: Any) -> dict[str, Any]:
     criteria = question.get("criteria")
     if qtype == "noul":
         if criteria is not None:
-            if (
-                not isinstance(criteria, dict)
-                or not criteria
-                or not set(criteria) <= {"true", "false"}
-            ):
-                raise invalid(
-                    f"question {qid!r}: noul criteria may only use the keys 'true' and 'false'",
-                    'e.g. {"true": "the customer asks for a refund", "false": "anything else"}',
-                )
-            parsed["criteria"] = criteria
+            parsed["criteria"] = _noul_criteria(qid, criteria)
         if "labels" in question:
             parsed["labels"] = _parse_labels(qid, question["labels"])
     elif qtype == "choice":
-        options = _choice_options(qid, criteria)
-        if len(options) < 2:
-            raise invalid(f"question {qid!r} needs at least 2 options", CHOICE_EXAMPLE)
-        if len(options) > MAX_CHOICE_OPTIONS:
-            raise invalid(
-                f"question {qid!r} has {len(options)} options; the limit is {MAX_CHOICE_OPTIONS}",
-                "split it into a coarse question and a fine question",
-            )
-        parsed["criteria"] = criteria
+        parsed["criteria"] = _choice_criteria(qid, criteria)
     else:
-        if not isinstance(criteria, list) or not 2 <= len(criteria) <= 10:
-            raise invalid(
-                f"question {qid!r}: score criteria must be a list of 2 to 10 levels",
-                'e.g. ["not urgent", "soon", "blocking"]',
-            )
-        for index, level in enumerate(criteria):
-            if not _non_empty(level):
-                raise invalid(
-                    f"question {qid!r}: score level {index} has no description",
-                    "every level needs a description",
-                )
-        parsed["criteria"] = criteria
+        parsed["criteria"] = _score_criteria(qid, criteria)
     return parsed
+
+
+def _noul_criteria(qid: str, criteria: Any) -> dict[str, Any]:
+    if not isinstance(criteria, dict) or not criteria or not set(criteria) <= {"true", "false"}:
+        raise invalid(
+            f"question {qid!r}: noul criteria may only use the keys 'true' and 'false'",
+            'e.g. {"true": "the customer asks for a refund", "false": "anything else"}',
+        )
+    return criteria
+
+
+def _choice_criteria(qid: str, criteria: Any) -> list[str] | dict[str, Any]:
+    options = _choice_options(qid, criteria)
+    if len(options) < 2:
+        raise invalid(f"question {qid!r} needs at least 2 options", CHOICE_EXAMPLE)
+    if len(options) > MAX_CHOICE_OPTIONS:
+        raise invalid(
+            f"question {qid!r} has {len(options)} options; the limit is {MAX_CHOICE_OPTIONS}",
+            "split it into a coarse question and a fine question",
+        )
+    return criteria
+
+
+def _score_criteria(qid: str, criteria: Any) -> list[Any]:
+    if not isinstance(criteria, list) or not 2 <= len(criteria) <= 10:
+        raise invalid(
+            f"question {qid!r}: score criteria must be a list of 2 to 10 levels",
+            'e.g. ["not urgent", "soon", "blocking"]',
+        )
+    for index, level in enumerate(criteria):
+        if not _non_empty(level):
+            raise invalid(
+                f"question {qid!r}: score level {index} has no description",
+                "every level needs a description",
+            )
+    return criteria
 
 
 def _parse_labels(qid: str, labels: Any) -> dict[str, str]:

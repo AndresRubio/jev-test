@@ -41,5 +41,5 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP"]
+select = ["E", "F", "I", "B", "UP", "C901", "PLR0912", "PLR0915"]
 ignore = ["E501"]
